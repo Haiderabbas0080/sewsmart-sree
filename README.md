@@ -48,3 +48,13 @@ python -m pytest tests
 | SS-8 | Track order status |
 | SS-9 | Chat with tailor |
 | SS-10 | Rate and review a tailor |
+
+## Version 2.0 progress (Sprint 3)
+
+| Key | Change | Type | Status |
+| --- | --- | --- | --- |
+| SS-11 | Access tokens expire after 30 minutes; refresh token endpoint | Corrective | Done |
+| SS-12 | AI tailor recommendations (scikit-learn TF-IDF) with fallback | Perfective | Done |
+
+Docs: `docs/impact-analysis-SS-11.md`, `docs/impact-analysis-SS-12.md`, `docs/cots-selection.md`,
+`docs/architecture/` (recovered v1.0 and planned v2.0 Mermaid diagrams).
