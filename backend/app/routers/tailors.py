@@ -1,11 +1,13 @@
-"""SS-3 Browse and filter tailors, SS-4 View tailor profile and portfolio."""
+"""SS-3 Browse and filter tailors, SS-4 View tailor profile and portfolio, SS-12 AI recommendations."""
+import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import GarmentPrice, PortfolioItem, Review, TailorProfile, User
+from ..ai.recommender import CustomerProfile, TailorDoc, recommend
+from ..models import GarmentPrice, Order, PortfolioItem, Review, TailorProfile, User
 from ..schemas import TailorProfileIn
 from ..security import require_role
 
@@ -45,6 +47,29 @@ def browse(q: Optional[str] = None, city: Optional[str] = None, min_price: Optio
             continue
         result.append(s)
     return result
+
+
+@router.get("/recommended")
+def recommended(q: str = "", garment: Optional[str] = None, budget: Optional[int] = None, city: Optional[str] = None,
+                user: User = Depends(require_role("customer")), db: Session = Depends(get_db)):
+    """SS-12: top 5 tailors for this customer. Returns [] on any AI error so browsing (SS-3) still works."""
+    try:
+        past = db.query(Order).filter(Order.customer_id == user.id).all()
+        customer = CustomerProfile(keywords=q, garment=garment, budget=budget, city=city,
+                                   past_garments=[o.garment_type for o in past],
+                                   past_tailor_ids=[o.tailor_id for o in past])
+        docs = []
+        for t in db.query(TailorProfile).all():
+            text = " ".join([t.categories.replace(",", " "), t.bio, t.city,
+                             " ".join(p.garment_type for p in t.prices), " ".join(p.title for p in t.portfolio)])
+            docs.append(TailorDoc(id=t.id, name=t.user.name, text=text, rating=rating_of(db, t.id)[0],
+                                  prices={p.garment_type: p.price for p in t.prices}))
+        ranked = recommend(docs, customer)
+        by_id = {t.id: t for t in db.query(TailorProfile).filter(TailorProfile.id.in_([r["tailor_id"] for r in ranked]))}
+        return [{**summary(db, by_id[r["tailor_id"]]), "match": r["match"], "reason": r["reason"]} for r in ranked]
+    except Exception:  # fallback: never break the browse screen
+        logging.exception("Recommendation failed")
+        return []
 
 
 @router.get("/me/profile")
