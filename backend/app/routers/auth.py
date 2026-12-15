@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import TailorProfile, User
-from ..schemas import LoginIn, RegisterIn, TokenOut
-from ..security import create_token, current_user, hash_password, verify_password
+from ..schemas import LoginIn, RefreshIn, RegisterIn, TokenOut
+from ..security import (create_refresh_token, create_token, current_user, decode_token, hash_password,
+                        verify_password)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -28,7 +29,19 @@ def login(data: LoginIn, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == data.email.lower()).first()
     if not user or not verify_password(data.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
-    return TokenOut(access_token=create_token(user), role=user.role, name=user.name)
+    return TokenOut(access_token=create_token(user), refresh_token=create_refresh_token(user), role=user.role,
+                    name=user.name)
+
+
+@router.post("/refresh", response_model=TokenOut)
+def refresh(data: RefreshIn, db: Session = Depends(get_db)):
+    """SS-11: swap a valid refresh token for a new access token."""
+    payload = decode_token(data.refresh_token, "refresh")
+    user = db.get(User, int(payload["sub"]))
+    if user is None:
+        raise HTTPException(status_code=401, detail="User not found")
+    return TokenOut(access_token=create_token(user), refresh_token=create_refresh_token(user), role=user.role,
+                    name=user.name)
 
 
 @router.get("/me")
