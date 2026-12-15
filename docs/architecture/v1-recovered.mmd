@@ -1,0 +1,23 @@
+%% SewSmart v1.0 - architecture recovered from the code at git tag v1.0 (only what exists in the code)
+block-beta
+  columns 1
+  P["PRESENTATION LAYER  -  frontend/index.html, styles.css, app.js\n(hash router, session in localStorage, api() helper, 11 views)"]
+  space
+  MAIN["API LAYER  -  backend/app/main.py: FastAPI app, registers 6 routers"]
+  block:R
+    columns 6
+    AUTH["auth.py\n/api/auth\nregister, login,\nme, logout"] TAIL["tailors.py\n/api/tailors\nbrowse, profile,\nrating_of()"] DES["designs.py\n/api/designs\nupload, list,\ndelete"] ORD["orders.py\n/api/orders\nplace, track, status\n(rules inline)"] CHAT["chat.py\n/api/chat\nsend, history"] REV["reviews.py\n/api/reviews\nadd review\n(imports rating_of)"]
+  end
+  space
+  block:CORE
+    columns 2
+    SEC["security.py\nbcrypt hashing - JWT WITHOUT expiry\ncurrent_user - require_role"] SCH["schemas.py\nPydantic request / response models"]
+  end
+  space
+  block:DATA
+    columns 3
+    MOD["models.py - 9 ORM classes\nUser, TailorProfile, GarmentPrice,\nPortfolioItem, Design, Order,\nOrderStatusHistory, Message, Review"] DB[("database.py\nSQLite")] FS[("uploads/\nimage files")]
+  end
+  P -- "HTTP/JSON + Bearer token" --> MAIN
+  R -- "Depends(current_user), request models" --> CORE
+  CORE -- "SQLAlchemy ORM (get_db)" --> DATA

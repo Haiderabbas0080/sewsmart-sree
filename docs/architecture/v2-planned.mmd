@@ -1,0 +1,28 @@
+%% SewSmart v2.0 - planned architecture: where the AI components fit
+block-beta
+  columns 1
+  P["PRESENTATION LAYER  -  web client: v1.0 views + Recommended for you (SS-12), try-on preview (SS-14),\nchatbot panel (SS-17), silent token refresh (SS-11)"]
+  space
+  block:R
+    columns 6
+    AUTH["auth.py\n+ /refresh\nSS-11"] TAIL["tailors.py\n+ /recommended\nSS-12"] DES["designs.py\n+ analyse\nSS-13"] ORD["orders.py\n+ try-on, ETA\nSS-14, SS-16"] CHAT["chat.py\n+ bot reply\nSS-17"] REV["reviews.py\n+ AI check\nSS-18"]
+  end
+  space
+  block:S
+    columns 3
+    OSM["order_state.py\nstate machine + tests\nSS-15"] MODR["moderation.py\nreusable review checks\nSS-18"] GW["AI GATEWAY (new)\ntimeout - retry - fallback to v1.0\nremoves personal data - logs to ai_logs"]
+  end
+  space
+  block:AI
+    columns 3
+    REC["scikit-learn recommender\nin-process, offline\nSS-12, SS-16"] GEM["Google Gemini API\nexternal, free tier\nSS-13, SS-17, SS-18"] TRY["Virtual try-on model\nseparate cloud GPU service\nSS-14"]
+  end
+  space
+  block:DATA
+    columns 2
+    DB[("SQLite -> PostgreSQL\nv1.0 tables + ai_logs")] FS[("uploads/\nimages")]
+  end
+  P -- "HTTPS/JSON + 30-min JWT + refresh token" --> R
+  R -- "business rules and AI requests" --> S
+  S -- "every AI call goes through the gateway" --> AI
+  AI -- "results + logs" --> DATA
