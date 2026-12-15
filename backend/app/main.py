@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from .database import Base, engine
-from .routers import auth
+from .routers import auth, tailors
 
 ROOT = Path(__file__).resolve().parents[2]
 UPLOADS = ROOT / "uploads"
@@ -15,7 +15,7 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="SewSmart v1.0", version="1.0")
 
-ROUTERS = [auth.router]
+ROUTERS = [auth.router, tailors.router]
 for r in ROUTERS:
     app.include_router(r)
 
