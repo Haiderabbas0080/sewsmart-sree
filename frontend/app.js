@@ -6,16 +6,29 @@ const session = {
   get token() { return localStorage.getItem("ss_token"); },
   get role() { return localStorage.getItem("ss_role"); },
   get name() { return localStorage.getItem("ss_name"); },
-  save(d) { localStorage.setItem("ss_token", d.access_token); localStorage.setItem("ss_role", d.role); localStorage.setItem("ss_name", d.name); },
-  clear() { ["ss_token", "ss_role", "ss_name"].forEach(k => localStorage.removeItem(k)); },
+  get refresh() { return localStorage.getItem("ss_refresh"); },
+  save(d) { localStorage.setItem("ss_token", d.access_token); localStorage.setItem("ss_refresh", d.refresh_token); localStorage.setItem("ss_role", d.role); localStorage.setItem("ss_name", d.name); },
+  clear() { ["ss_token", "ss_refresh", "ss_role", "ss_name"].forEach(k => localStorage.removeItem(k)); },
 };
 
-async function api(path, opts = {}) {
-  const headers = opts.headers || {};
+// SS-11: try one silent refresh when the access token has expired.
+async function tryRefresh() {
+  if (!session.refresh) return false;
+  const res = await fetch("/api/auth/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: session.refresh }) });
+  if (!res.ok) return false;
+  session.save(await res.json());
+  return true;
+}
+
+async function api(path, opts = {}, retried = false) {
+  const headers = { ...(opts.headers || {}) };
   if (session.token) headers["Authorization"] = "Bearer " + session.token;
   if (opts.json !== undefined) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(opts.json); }
   const res = await fetch(path, { ...opts, headers });
-  if (res.status === 401 && session.token) { session.clear(); location.hash = "#/login"; throw new Error("Please log in again"); }
+  if (res.status === 401 && session.token) {
+    if (!retried && await tryRefresh()) return api(path, opts, true);
+    session.clear(); location.hash = "#/login"; throw new Error("Session expired — please log in again");
+  }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
   if (!res.ok) {
     let msg = data?.detail || "Something went wrong";
