@@ -100,7 +100,11 @@ async function viewTailors() {
     <div><label>City</label><input name="city" placeholder="Lahore"></div>
     <div><label>Min price (Rs)</label><input name="min_price" type="number" min="0"></div>
     <div><label>Max price (Rs)</label><input name="max_price" type="number" min="0"></div>
-    <button class="btn">Search</button></form><div id="list" class="grid"></div>`;
+    <button class="btn">Search</button></form>
+    <div class="card rec" id="rec"><div class="rec-head"><h3>✨ Recommended for you</h3><span class="meta">AI match based on your search, budget and past orders</span></div>
+      <div class="rec-form"><input id="rq" placeholder="Describe what you need, e.g. bridal lehenga with embroidery"><input id="rbudget" type="number" min="0" placeholder="Budget (Rs)"><button class="btn small" id="rgo">Recommend</button></div>
+      <div id="reclist" class="grid"></div></div>
+    <h3>All tailors</h3><div id="list" class="grid"></div>`;
   const load = async () => {
     const params = new URLSearchParams([...new FormData(document.getElementById("f"))].filter(([, v]) => v));
     const list = await api("/api/tailors?" + params);
@@ -110,6 +114,21 @@ async function viewTailors() {
   };
   document.getElementById("f").onsubmit = e => { e.preventDefault(); load(); };
   load();
+  // SS-12: AI recommendations (falls back to the normal list if empty)
+  const loadRec = async () => {
+    const p = new URLSearchParams();
+    const q = document.getElementById("rq").value.trim(), b = document.getElementById("rbudget").value;
+    if (q) p.set("q", q); if (b) p.set("budget", b);
+    let recs = [];
+    try { recs = await api("/api/tailors/recommended?" + p); } catch (e) { recs = []; }
+    const box = document.getElementById("reclist");
+    if (!recs.length) { document.getElementById("rec").classList.add("hidden"); return; }
+    document.getElementById("rec").classList.remove("hidden");
+    box.innerHTML = recs.map(t => tailorCard(t).replace('<h3>', `<div class="match">${t.match}% match</div><h3>`).replace(/<\/div>$/, `<div class="why">${esc(t.reason)}</div></div>`)).join("");
+    box.querySelectorAll(".tailor").forEach(c => c.onclick = () => location.hash = "#/tailor/" + c.dataset.id);
+  };
+  document.getElementById("rgo").onclick = loadRec;
+  loadRec();
 }
 
 // ---------- SS-4 Tailor profile and portfolio ----------
